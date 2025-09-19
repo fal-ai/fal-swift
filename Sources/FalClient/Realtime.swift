@@ -21,7 +21,7 @@ public enum FalRealtimeError: Error {
     case unauthorized
     case invalidInput
     case invalidResult(requestId: String? = nil, causedBy: Error? = nil)
-    case serviceError(type: String, reason: String)
+    case serviceError(type: String, reason: String, requestId: String? = nil)
 }
 
 extension FalRealtimeError: LocalizedError {
@@ -35,11 +35,24 @@ extension FalRealtimeError: LocalizedError {
             return NSLocalizedString("Invalid input format", comment: "FalRealtimeError.invalidInput")
         case .invalidResult:
             return NSLocalizedString("Invalid result", comment: "FalRealtimeError.invalidResult")
-        case let .serviceError(type, reason):
+        case let .serviceError(type, reason, _):
             return NSLocalizedString("\(type): \(reason)", comment: "FalRealtimeError.serviceError")
         }
     }
 }
+public extension FalRealtimeError {
+    var requestId: String? {
+        switch self {
+        case let .invalidResult(requestId, _):
+            return requestId
+        case let .serviceError(_, _, requestId):
+            return requestId
+        default:
+            return nil
+        }
+    }
+}
+
 
 typealias SendFunction = (URLSessionWebSocketTask.Message) throws -> Void
 typealias CloseFunction = () -> Void
@@ -355,7 +368,8 @@ func getError(_ message: Payload) -> FalRealtimeError? {
        // not trigger the onError callback of the client
        error != "TIMEOUT"
     {
-        return FalRealtimeError.serviceError(type: error, reason: reason)
+        let requestId = message["request_id"].stringValue ?? message["requestId"].stringValue
+        return FalRealtimeError.serviceError(type: error, reason: reason, requestId: requestId)
     }
     return nil
 }
@@ -485,3 +499,4 @@ public extension Realtime {
         )
     }
 }
+
